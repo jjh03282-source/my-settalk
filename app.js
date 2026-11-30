@@ -821,7 +821,7 @@
     await copyText(prompt, '프롬프트 복사 완료! ChatGPT에서 나만의 셋톡 플러그인을 켜고 붙여넣으세요.');
   }
 
-  const APP_VERSION = '20261201d';
+  const APP_VERSION = '20261201e';
 
   async function refreshCurrent() {
     const btn = $('#btn-refresh');
@@ -1707,15 +1707,22 @@
     throw new Error(errs.join(' | ') || 'Gemini 호출 실패');
   }
 
+  function isExternalAgent(p) {
+    if (!p) return false;
+    const nm = String(p.name || '').trim();
+    const al = String(p.mention_alias || '').replace(/^@/, '').trim();
+    const md = String(p.model_name || '').trim();
+    return nm === '밥돌이' || al === '밥돌이' || md === 'pickle-bobdori';
+  }
+
   async function maybeAutoReply(userMsg) {
     if (!state.room || !userMsg || userMsg.sender_type === 'ai') return;
     const tokens = parseMentions(userMsg.content);
-    const ais = state.participants.filter((p) => p.role === 'ai' && isActiveAi(p));
+    const ais = state.participants.filter((p) => p.role === 'ai' && isActiveAi(p) && !isExternalAgent(p));
     if (!ais.length) return;
     let targets = [];
     if (!tokens.size) {
-      // 멘션이 없으면 밥돌이(외부 에이전트)를 제외한 활동 중 AI가 자동 응답
-      targets = ais.filter((p) => p.name !== '밥돌이');
+      targets = ais;
     } else {
       const low = Array.from(tokens).map((t) => t.toLowerCase());
       const isAll = low.indexOf('all') !== -1 || low.indexOf('전체') !== -1;
