@@ -1620,16 +1620,21 @@
   async function maybeAutoReply(userMsg) {
     if (!state.room || !userMsg || userMsg.sender_type === 'ai') return;
     const tokens = parseMentions(userMsg.content);
-    if (!tokens.size) return;
     const ais = state.participants.filter((p) => p.role === 'ai' && isActiveAi(p));
     if (!ais.length) return;
-    const low = Array.from(tokens).map((t) => t.toLowerCase());
-    const isAll = low.indexOf('all') !== -1 || low.indexOf('전체') !== -1;
-    const targets = isAll ? ais : ais.filter((p) => {
-      const alias = String(p.mention_alias || '').replace(/^@/, '').toLowerCase();
-      const nm = String(p.name || '').toLowerCase();
-      return low.indexOf(alias) !== -1 || low.indexOf(nm) !== -1;
-    });
+    let targets = [];
+    if (!tokens.size) {
+      // 멘션이 없으면 밥돌이(외부 에이전트)를 제외한 활동 중 AI가 자동 응답
+      targets = ais.filter((p) => p.name !== '밥돌이');
+    } else {
+      const low = Array.from(tokens).map((t) => t.toLowerCase());
+      const isAll = low.indexOf('all') !== -1 || low.indexOf('전체') !== -1;
+      targets = isAll ? ais : ais.filter((p) => {
+        const alias = String(p.mention_alias || '').replace(/^@/, '').toLowerCase();
+        const nm = String(p.name || '').toLowerCase();
+        return low.indexOf(alias) !== -1 || low.indexOf(nm) !== -1;
+      });
+    }
     if (!targets.length) return;
     if (!geminiKey()) {
       toast('좌측 하단 [AI API 키 설정]에 무료 Gemini 키를 입력하면 즉답합니다');
