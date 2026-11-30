@@ -794,7 +794,8 @@
       '<div class="link-row"><span class="link-text">' + esc(link) + '</span>' +
       '<button class="secondary-btn" style="width:auto;padding:8px 12px;font-size:13px" id="copy-link">링크 복사</button></div>' +
       '<div class="modal-actions">' +
-      (navigator.share ? '<button class="primary-btn" id="native-share">공유하기</button>' : '<button class="primary-btn" data-close="1">닫기</button>') +
+      '<button class="secondary-btn" data-close="1">닫기</button>' +
+      (navigator.share ? '<button class="primary-btn" id="native-share">공유하기</button>' : '') +
       '</div>'
     );
     body.querySelector('#copy-code').addEventListener('click', () => copyText(state.room.id, '방 코드를 복사했습니다'));
