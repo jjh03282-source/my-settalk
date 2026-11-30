@@ -71,3 +71,23 @@ create policy "settalk_images_read" on storage.objects for select to anon, authe
 
 drop policy if exists "settalk_images_insert" on storage.objects;
 create policy "settalk_images_insert" on storage.objects for insert to anon, authenticated with check (bucket_id = 'settalk-images');
+
+-- ============================================================
+-- v2 · 3단 오피스 업그레이드 (회의실 코드/설명, AI 개별 설정, 인용 답장)
+-- ============================================================
+alter table public.settalk_rooms
+  add column if not exists code text,
+  add column if not exists description text,
+  add column if not exists ai_reply_limit integer default 15;
+
+alter table public.settalk_participants
+  add column if not exists role_label text,
+  add column if not exists system_prompt text,
+  add column if not exists mention_alias text,
+  add column if not exists model_name text,
+  add column if not exists status text default 'online',
+  add column if not exists avatar_color text;
+
+alter table public.settalk_messages
+  add column if not exists reply_to_id bigint,
+  add column if not exists reply_preview text;

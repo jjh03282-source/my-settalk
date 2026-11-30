@@ -1,0 +1,15 @@
+{
+  "name": "나만의 셋톡 오피스",
+  "short_name": "셋톡",
+  "description": "재현 님 전용 3단 오피스형 실시간 AI 단톡방",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#eef1f6",
+  "theme_color": "#2563eb",
+  "lang": "ko",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
