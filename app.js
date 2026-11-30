@@ -7,6 +7,7 @@
   'use strict';
 
   const CFG = window.SETTALK_CONFIG;
+  const OWNER_EMAIL = '<OWNER_EMAIL>';
   const MSG_COLS = 'id,room_id,sender_name,sender_type,ai_name,content,image_url,reply_to_id,reply_preview,created_at';
   const PART_COLS = 'id,room_id,name,role,role_label,system_prompt,mention_alias,model_name,status,avatar_color,joined_at';
   const ROOM_COLS = 'id,code,name,description,created_by,created_at,passcode,ai_reply_limit';
@@ -16,7 +17,7 @@
     return;
   }
   const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {
-    auth: { persistSession: false },
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
     realtime: { params: { eventsPerSecond: 10 } }
   });
 
@@ -123,6 +124,94 @@
       toast(ok ? (okMsg || '복사했습니다') : '복사 실패 — 길게 눌러 직접 복사해 주세요.');
       return ok;
     }
+  }
+
+  /* =========================================================
+   *  Google 단독 로그인 게이트
+   *  · 미로그인: 로그인 화면만 노출
+   *  · <OWNER_EMAIL> 이 아니면 즉시 signOut
+   * =======================================================*/
+  const isOwnerEmail = (email) => String(email || '').trim().toLowerCase() === OWNER_EMAIL;
+
+  function showAuthGate(msg) {
+    document.body.classList.add('locked');
+    const gate = $('#auth-gate');
+    if (!gate) return;
+    gate.hidden = false;
+    const note = $('#auth-note');
+    if (note) note.textContent = msg || '';
+    const btn = $('#btn-google-login');
+    if (btn) { btn.disabled = false; btn.innerHTML = '<span class="g-mark">G</span><span>Google로 로그인 (<OWNER_EMAIL> 전용)</span>'; }
+    const em = $('#auth-email');
+    if (em) em.textContent = '—';
+  }
+
+  function hideAuthGate(session) {
+    document.body.classList.remove('locked');
+    const gate = $('#auth-gate');
+    if (gate) gate.hidden = true;
+    const em = $('#auth-email');
+    if (em && session && session.user) em.textContent = session.user.email || OWNER_EMAIL;
+  }
+
+  function bindAuthUI() {
+    const btn = $('#btn-google-login');
+    if (btn) btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      btn.textContent = 'Google 로그인으로 이동 중…';
+      const redirectTo = location.origin + location.pathname;
+      const { error } = await sb.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: redirectTo,
+          queryParams: { prompt: 'select_account', login_hint: OWNER_EMAIL }
+        }
+      });
+      if (error) {
+        showAuthGate('로그인을 시작하지 못했습니다: ' + (error.message || error));
+      }
+    });
+
+    const out = $('#btn-signout');
+    if (out) out.addEventListener('click', async () => {
+      out.disabled = true;
+      out.textContent = '로그아웃 중…';
+      try { await sb.auth.signOut(); } catch (e) {}
+      try { localStorage.removeItem('settalk.nick'); } catch (e) {}
+      location.replace(location.origin + location.pathname);
+    });
+
+    // 로그인/로그아웃 상태 변화 감지
+    sb.auth.onAuthStateChange((_event, session) => {
+      if (!session) { showAuthGate(''); return; }
+      if (!isOwnerEmail(session.user && session.user.email)) {
+        const bad = session.user && session.user.email;
+        sb.auth.signOut().then(() => {
+          showAuthGate('이 계정(' + bad + ')은(는) 접근 권한이 없습니다. ' + OWNER_EMAIL + ' 계정으로 로그인해 주세요.');
+        });
+      }
+    });
+  }
+
+  // 통과하면 true, 아니면 로그인 게이트를 띄우고 false
+  async function ensureOwnerSession() {
+    let session = null;
+    try {
+      const { data } = await sb.auth.getSession();
+      session = data && data.session;
+    } catch (e) {}
+
+    if (!session) { showAuthGate(''); return false; }
+
+    if (!isOwnerEmail(session.user && session.user.email)) {
+      const bad = session.user && session.user.email;
+      try { await sb.auth.signOut(); } catch (e) {}
+      showAuthGate('이 계정(' + bad + ')은(는) 접근 권한이 없습니다. ' + OWNER_EMAIL + ' 계정으로 로그인해 주세요.');
+      return false;
+    }
+
+    hideAuthGate(session);
+    return true;
   }
 
   /* ---------------- theme ---------------- */
@@ -443,6 +532,28 @@
       state.participants.find((p) => p.mention_alias && p.mention_alias.replace(/^@/, '') === name) || null;
   }
 
+  /* ---------------- 이미지 URL (비공개 버킷 → 서명 URL) ---------------- */
+  const signedUrlCache = new Map();
+  const PUBLIC_IMG_MARK = '/storage/v1/object/public/settalk-images/';
+
+  async function imageSrc(value) {
+    if (!value) return '';
+    let path = String(value);
+    if (/^https?:/i.test(path)) {
+      // 과거에 저장된 공개 URL → 버킷 경로만 추출
+      const i = path.indexOf(PUBLIC_IMG_MARK);
+      if (i === -1) return path; // 외부 이미지 주소는 그대로
+      path = decodeURIComponent(path.slice(i + PUBLIC_IMG_MARK.length).split('?')[0]);
+    }
+    if (signedUrlCache.has(path)) return signedUrlCache.get(path);
+    try {
+      const { data, error } = await sb.storage.from(CFG.bucket).createSignedUrl(path, 60 * 60 * 24 * 7);
+      if (error || !data || !data.signedUrl) return '';
+      signedUrlCache.set(path, data.signedUrl);
+      return data.signedUrl;
+    } catch (e) { return ''; }
+  }
+
   function fmtContent(text) {
     return esc(text).replace(/@([가-힣A-Za-z0-9_.]+)/g, '<span class="mention">@$1</span>');
   }
@@ -493,8 +604,13 @@
     if (m.image_url) {
       bubble.classList.add('media');
       const img = el('img');
-      img.src = m.image_url; img.alt = '사진'; img.loading = 'lazy';
-      img.addEventListener('click', () => { $('#lightbox-img').src = m.image_url; $('#lightbox').hidden = false; });
+      img.alt = '사진'; img.loading = 'lazy';
+      imageSrc(m.image_url).then((u) => { if (u) img.src = u; else img.alt = '사진을 불러오지 못했습니다'; });
+      img.addEventListener('click', async () => {
+        const u = await imageSrc(m.image_url);
+        if (!u) { toast('사진을 불러오지 못했습니다.'); return; }
+        $('#lightbox-img').src = u; $('#lightbox').hidden = false;
+      });
       bubble.appendChild(img);
       if (m.content) {
         const cap = el('div', 'cap');
@@ -704,10 +820,9 @@
       const path = state.room.id + '/' + Date.now() + '_' + Math.random().toString(36).slice(2, 8) + '.jpg';
       const up = await sb.storage.from(CFG.bucket).upload(path, blob, { contentType: 'image/jpeg', upsert: false, cacheControl: '31536000' });
       if (up.error) throw up.error;
-      const { data: pub } = sb.storage.from(CFG.bucket).getPublicUrl(path);
       const payload = {
         room_id: state.room.id, sender_name: state.me, sender_type: 'user', ai_name: null,
-        content: caption || '', image_url: pub.publicUrl,
+        content: caption || '', image_url: path,
         reply_to_id: state.reply ? state.reply.id : null,
         reply_preview: state.reply ? state.reply.preview : null
       };
@@ -1168,6 +1283,10 @@
     const url = CFG.supabaseUrl, key = CFG.supabaseAnonKey;
     const L = [];
     L.push('[나만의 셋톡 · AI 피클 연결 안내]');
+    L.push('');
+    L.push('※ 이 회의실은 재현 님 Google 계정(' + OWNER_EMAIL + ') 단독 잠금 상태입니다.');
+    L.push('  아래 anon 키 직접 호출은 RLS에서 차단됩니다. AI 연결은 service_role 키를 가진 서버나');
+    L.push('  재현 님의 로그인 세션(access token)을 가진 클라이언트에서만 동작합니다.');
     L.push('');
     L.push('너는 아래 회의실에 참여하는 AI 파트너야. 아래 정보로 대화를 읽고 답장해줘.');
     L.push('');
@@ -1651,6 +1770,14 @@
    * =======================================================*/
   async function boot() {
     bind();
+    bindAuthUI();
+
+    const authed = await ensureOwnerSession();
+    if (!authed) {
+      setConn('off');
+      return;
+    }
+
     try { await loadRooms(); } catch (e) { toast('회의실 목록을 불러오지 못했습니다: ' + (e.message || e)); }
 
     const params = new URLSearchParams(location.search);
