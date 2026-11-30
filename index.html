@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>나만의 셋톡 · My Settalk</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#fee500">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="description" content="재현 님 전용 실시간 AI 단톡방 · 방 잠금 · 사진 · 다중 피클 AI 초대 · 영구 보관">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23fee500'/%3E%3Cpath d='M18 26c0-6 6-10 14-10s14 4 14 10-6 10-14 10c-2 0-4 0-6-1l-6 4 1-6c-2-2-3-4-3-7z' fill='%233c1e1e'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ============ 로비 ============ -->
+<section id="screen-lobby" class="screen active">
+  <header class="lobby-head">
+    <div class="lobby-brand">
+      <div class="brand-mark">💬</div>
+      <div>
+        <h1>나만의 셋톡</h1>
+        <p class="brand-sub">끝없이 이어지는 AI 단톡방</p>
+      </div>
+    </div>
+    <button id="btn-theme-lobby" class="icon-btn" title="다크/라이트 모드">🌙</button>
+  </header>
+
+  <main class="lobby-body">
+    <div class="card">
+      <h2 class="card-title">방 만들기</h2>
+      <label class="field">
+        <span>방 이름</span>
+        <input id="new-room-name" type="text" maxlength="40" placeholder="예: 재현 님의 주말 계획방" autocomplete="off">
+      </label>
+      <label class="field">
+        <span>내 닉네임</span>
+        <input id="new-nick" type="text" maxlength="16" placeholder="예: 재현" autocomplete="off">
+      </label>
+      <label class="field">
+        <span>방 비밀번호 <em>(선택 · 비우면 누구나 입장)</em></span>
+        <input id="new-pass" type="text" inputmode="numeric" maxlength="20" placeholder="숫자 또는 문자" autocomplete="off">
+      </label>
+      <button id="btn-create" class="primary-btn">방 만들기</button>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">초대받은 방 입장</h2>
+      <label class="field">
+        <span>방 코드</span>
+        <input id="join-code" type="text" maxlength="12" placeholder="예: k7m2qd" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </label>
+      <label class="field">
+        <span>내 닉네임</span>
+        <input id="join-nick" type="text" maxlength="16" placeholder="예: 재현" autocomplete="off">
+      </label>
+      <button id="btn-join" class="secondary-btn">입장하기</button>
+    </div>
+
+    <div class="card" id="recent-card" hidden>
+      <h2 class="card-title">최근 방</h2>
+      <ul id="recent-list" class="recent-list"></ul>
+    </div>
+
+    <p class="foot-note">대화는 30일 뒤 사라지지 않고 영구 보관됩니다 · 사진 · 실시간 · AI 피클 초대 지원</p>
+  </main>
+</section>
+
+<!-- ============ 대화방 ============ -->
+<section id="screen-room" class="screen">
+  <header class="room-head">
+    <button id="btn-back" class="icon-btn" title="로비로">‹</button>
+    <div class="room-title" id="btn-room-info">
+      <h2 id="room-name">방</h2>
+      <span id="room-meta">참여자 1명</span>
+    </div>
+    <span id="conn-dot" class="conn-dot" title="실시간 연결 상태"></span>
+    <button id="btn-search" class="icon-btn" title="대화 검색">🔍</button>
+    <button id="btn-menu" class="icon-btn" title="더보기">☰</button>
+  </header>
+
+  <div id="msg-scroll" class="msg-scroll">
+    <div id="msg-list" class="msg-list"></div>
+    <div id="scroll-bottom" class="scroll-bottom" hidden>↓ 새 메시지</div>
+  </div>
+
+  <div id="composer" class="composer">
+    <button id="btn-attach" class="icon-btn attach" title="사진 보내기">＋</button>
+    <button id="btn-emoji" class="icon-btn attach" title="이모지">😊</button>
+    <textarea id="msg-input" rows="1" placeholder="메시지를 입력하세요" enterkeyhint="send"></textarea>
+    <button id="btn-send" class="send-btn" title="전송">전송</button>
+  </div>
+
+  <div id="emoji-panel" class="emoji-panel" hidden>
+    <button>😀</button><button>😂</button><button>🥹</button><button>😍</button><button>😎</button>
+    <button>🤔</button><button>👍</button><button>🙏</button><button>🔥</button><button>🎉</button>
+    <button>❤️</button><button>💬</button><button>☕</button><button>🍚</button><button>✨</button>
+    <button>🤖</button><button>📷</button><button>✅</button><button>😭</button><button>🙌</button>
+  </div>
+
+  <input id="file-input" type="file" accept="image/*" hidden>
+</section>
+
+<!-- ============ 공통 모달 ============ -->
+<div id="modal-root" class="modal-root" hidden>
+  <div class="modal-backdrop" data-close="1"></div>
+  <div class="modal-sheet" id="modal-sheet">
+    <div class="sheet-handle"></div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<div id="lightbox" class="lightbox" hidden>
+  <img id="lightbox-img" alt="첨부 사진">
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
