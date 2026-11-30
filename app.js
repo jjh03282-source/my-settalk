@@ -1470,7 +1470,7 @@
 
   function openApiKey() {
     const cur = geminiKey();
-    const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite'];
+    const models = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
     const body = openSheet(
       '<h3 class="modal-title">🔑 AI API 키 설정</h3>' +
       '<p class="modal-desc">무료 Gemini 키를 넣으면 <b>@별칭</b>으로 부를 때 AI가 이 회의실에서 바로 답합니다.<br>' +
@@ -1559,8 +1559,8 @@
   async function callGemini(prompt) {
     const key = geminiKey();
     if (!key) throw new Error('NO_KEY');
-    const chain = [geminiModel(), 'gemini-2.5-flash', 'gemini-2.0-flash'].filter((v, i, a) => a.indexOf(v) === i);
-    let lastErr = null;
+    const chain = [geminiModel(), 'gemini-2.5-flash', 'gemini-2.5-flash-lite'].filter((v, i, a) => a.indexOf(v) === i && v !== 'gemini-2.0-flash');
+    const errs = [];
     for (const model of chain) {
       try {
         const res = await fetch(GEMINI_BASE + model + ':generateContent', {
@@ -1573,7 +1573,7 @@
         });
         if (!res.ok) {
           const t = await res.text();
-          throw new Error(model + ' · HTTP ' + res.status + ' · ' + t.slice(0, 150));
+          throw new Error(model + ' · HTTP ' + res.status + ' · ' + t.slice(0, 140));
         }
         const j = await res.json();
         const cand = (j.candidates && j.candidates[0]) || null;
@@ -1581,9 +1581,9 @@
         const out = parts.map((x) => x.text || '').join('').trim();
         if (!out) throw new Error(model + ' · 빈 응답');
         return out;
-      } catch (e) { lastErr = e; }
+      } catch (e) { errs.push(e.message || String(e)); }
     }
-    throw lastErr || new Error('Gemini 호출 실패');
+    throw new Error(errs.join(' | ') || 'Gemini 호출 실패');
   }
 
   async function maybeAutoReply(userMsg) {
