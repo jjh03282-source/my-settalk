@@ -821,7 +821,14 @@
     await copyText(prompt, '프롬프트 복사 완료! ChatGPT에서 나만의 셋톡 플러그인을 켜고 붙여넣으세요.');
   }
 
-  const APP_VERSION = '20261201e';
+  async function callMuse() {
+    if (!state.room) { toast('먼저 회의실을 선택해 주세요.'); return; }
+    const prompt = `나만의 셋톡 "${state.room.name}"(room_id: ${state.room.id}) 회의실에서 아직 뮤즈가 답하지 않은 @뮤즈 멘션 글을 get_pending_mentions(room_id="${state.room.id}", agent="뮤즈")로 확인하고(없으면 get_room_messages로 최근 대화를 읽고), 답글을 post_room_message(sender_name="뮤즈")로 달아줘.`;
+    try { window.open('https://muse.ai/', '_blank', 'noopener'); } catch (e) {}
+    await copyText(prompt, '프롬프트 복사 완료! Muse 채팅창에 붙여넣으세요.');
+  }
+
+  const APP_VERSION = '20261201f';
 
   async function refreshCurrent() {
     const btn = $('#btn-refresh');
@@ -1797,6 +1804,7 @@
     $('#drawer-backdrop').addEventListener('click', closeDrawers);
 
     $('#btn-call-gpt').addEventListener('click', callChatGpt);
+    $('#btn-call-muse').addEventListener('click', callMuse);
     $('#btn-refresh').addEventListener('click', refreshCurrent);
     $('#btn-search').addEventListener('click', openSearch);
     $('#btn-export').addEventListener('click', exportTxt);
