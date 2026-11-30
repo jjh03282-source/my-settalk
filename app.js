@@ -786,11 +786,27 @@
     await copyText(prompt, '프롬프트 복사 완료! ChatGPT에서 나만의 셋톡 플러그인을 켜고 붙여넣으세요.');
   }
 
+  const APP_VERSION = '20261201b';
+
   async function refreshCurrent() {
     const btn = $('#btn-refresh');
     if (btn && btn.classList.contains('spinning')) return;
     if (btn) btn.classList.add('spinning');
     try {
+      try {
+        const res = await fetch('index.html?_=' + Date.now(), { cache: 'no-store' });
+        if (res.ok) {
+          const html = await res.text();
+          const m = html.match(/app\.js\?v=([A-Za-z0-9_.-]+)/);
+          if (m && m[1] && m[1] !== APP_VERSION) {
+            toast('새 버전(' + m[1] + ') 발견! 화면을 새로 불러옵니다…');
+            const u = new URL(location.href);
+            u.searchParams.set('v', m[1]);
+            setTimeout(() => location.replace(u.toString()), 350);
+            return;
+          }
+        }
+      } catch (_) {}
       await loadRooms();
       if (state.room) {
         const rid = state.room.id;
@@ -799,7 +815,7 @@
         else await loadInitial();
         if (!state.subscribed && typeof subscribe === 'function') subscribe();
       }
-      toast('새로고침 완료');
+      toast('최신 버전 · 새로고침 완료');
     } catch (e) {
       toast('새로고침 실패: ' + (e.message || e));
     } finally {
