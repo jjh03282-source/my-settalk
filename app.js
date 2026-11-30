@@ -1466,11 +1466,14 @@
    * =======================================================*/
   const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
   const geminiKey = () => (store.get(LS.geminiKey, '') || '').trim();
-  const geminiModel = () => store.get(LS.geminiModel, 'gemini-2.5-flash') || 'gemini-2.5-flash';
+  const geminiModel = () => {
+    const m = store.get(LS.geminiModel, 'gemini-3.5-flash-lite') || 'gemini-3.5-flash-lite';
+    return (m === 'gemini-2.5-flash' || m === 'gemini-2.0-flash' || m === 'gemini-2.5-flash-lite') ? 'gemini-3.5-flash-lite' : m;
+  };
 
   function openApiKey() {
     const cur = geminiKey();
-    const models = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+    const models = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen'];
     const body = openSheet(
       '<h3 class="modal-title">🔑 AI API 키 설정</h3>' +
       '<p class="modal-desc">무료 Gemini 키를 넣으면 <b>@별칭</b>으로 부를 때 AI가 이 회의실에서 바로 답합니다.<br>' +
@@ -1478,7 +1481,7 @@
       '<label class="field"><span>Gemini API 키</span><input id="gk" type="password" placeholder="AIza..." autocomplete="off" spellcheck="false" value="' + esc(cur) + '"></label>' +
       '<label class="field"><span>기본 모델</span><select id="gm">' +
       models.map((m) => '<option value="' + m + '"' + (geminiModel() === m ? ' selected' : '') + '>' + m +
-        (m === 'gemini-2.5-flash' ? ' (권장)' : m === 'gemini-2.5-flash-lite' ? ' (가장 빠름)' : '') + '</option>').join('') +
+        (m === 'gemini-3.5-flash-lite' ? ' (권장·무료최적)' : m === 'gemini-3.8-flash' ? ' (고성능)' : ' (Gemini 4)') + '</option>').join('') +
       '</select></label>' +
       '<div class="link-row"><span class="link-text">aistudio.google.com/apikey</span>' +
       '<button class="secondary-btn" style="width:auto;padding:7px 11px;font-size:12px" id="gopen">발급 페이지 열기</button></div>' +
@@ -1559,7 +1562,7 @@
   async function callGemini(prompt) {
     const key = geminiKey();
     if (!key) throw new Error('NO_KEY');
-    const chain = [geminiModel(), 'gemini-2.5-flash', 'gemini-2.5-flash-lite'].filter((v, i, a) => a.indexOf(v) === i && v !== 'gemini-2.0-flash');
+    const chain = [geminiModel(), 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen'].filter((v, i, a) => a.indexOf(v) === i);
     const errs = [];
     for (const model of chain) {
       try {
