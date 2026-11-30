@@ -619,6 +619,9 @@ html[data-theme="dark"] .auth-gate {
 .google-btn:hover { box-shadow: var(--shadow); }
 .google-btn:active { transform: scale(.985); }
 .google-btn:disabled { opacity: .6; cursor: default; }
+.gb-text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.25; }
+.gb-text b { font-size: 13.5px; font-weight: 700; }
+.gb-text em { font-size: 11px; font-weight: 500; font-style: normal; color: #5f6368; }
 .g-mark {
   width: 20px; height: 20px; flex: 0 0 auto;
   display: grid; place-items: center;

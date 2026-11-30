@@ -141,7 +141,7 @@
     const note = $('#auth-note');
     if (note) note.textContent = msg || '';
     const btn = $('#btn-google-login');
-    if (btn) { btn.disabled = false; btn.innerHTML = '<span class="g-mark">G</span><span>Google로 로그인 (<OWNER_EMAIL> 전용)</span>'; }
+    if (btn) { btn.disabled = false; btn.innerHTML = '<span class="g-mark">G</span><span class="gb-text"><b>Google로 로그인</b><em><OWNER_EMAIL> 전용</em></span>'; }
     const em = $('#auth-email');
     if (em) em.textContent = '—';
   }
