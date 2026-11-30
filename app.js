@@ -32,12 +32,13 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[c]));
-  const LS = { nick: 'settalk.nick', theme: 'settalk.theme', room: 'settalk.lastRoom', open: 'settalk.unlocked' };
+  const LS = { nick: 'settalk.nick', theme: 'settalk.theme', room: 'settalk.lastRoom', open: 'settalk.unlocked', geminiKey: 'settalk.geminiKey', geminiModel: 'settalk.geminiModel' };
   const store = {
     get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
     getJSON(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
-    setJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+    setJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+    del(k) { try { localStorage.removeItem(k); } catch (e) {} }
   };
 
   const ROLE_OPTIONS = [
@@ -45,7 +46,9 @@
     '디자인·UIUX', '개발·엔지니어링', '법무·컴플라이언스', '운영·모니터링',
     '통역·번역', '비서·일정·에이전트 대행', '재무·회계', '교육·코칭'
   ];
-  const STATE_LABEL = { online: '활동 중', away: '대기', offline: '오프라인' };
+  const STATE_LABEL = { online: '활동 중', resident: '상주', away: '대기', offline: '오프라인' };
+  const ACTIVE_STATUS = ['online', 'resident'];
+  const isActiveAi = (p) => ACTIVE_STATUS.indexOf(p.status || 'online') !== -1;
 
   const state = {
     me: store.get(LS.nick, ''),
@@ -685,6 +688,7 @@
     state.reply = null; updateReplyChip();
     appendMessage(data);
     scrollToBottom();
+    maybeAutoReply(data);
   }
 
   async function sendImage(file, caption) {
@@ -712,6 +716,7 @@
       state.reply = null; updateReplyChip();
       holder.remove();
       appendMessage(data); scrollToBottom();
+      maybeAutoReply(data);
     } catch (e) {
       holder.remove();
       toast('사진 전송 실패: ' + (e.message || e));
@@ -799,13 +804,13 @@
       invite.addEventListener('click', () => openAiEditor(null));
       body.appendChild(invite);
 
-      body.appendChild(sectionTitle('AI 활동 중', ais.filter((p) => (p.status || 'online') === 'online').length));
-      const on = ais.filter((p) => (p.status || 'online') === 'online');
+      body.appendChild(sectionTitle('AI 활동 중', ais.filter(isActiveAi).length));
+      const on = ais.filter(isActiveAi);
       if (!on.length) body.appendChild(el('div', 'empty-hint', '활동 중인 AI가 없습니다.'));
       on.forEach((p) => body.appendChild(aiCard(p)));
 
-      body.appendChild(sectionTitle('AI 대기·오프라인', ais.filter((p) => (p.status || 'online') !== 'online').length));
-      const off = ais.filter((p) => (p.status || 'online') !== 'online');
+      body.appendChild(sectionTitle('AI 대기·오프라인', ais.filter((p) => !isActiveAi(p)).length));
+      const off = ais.filter((p) => !isActiveAi(p));
       if (!off.length) body.appendChild(el('div', 'empty-hint', '대기 중인 AI가 없습니다.'));
       off.forEach((p) => body.appendChild(aiCard(p)));
     } else {
@@ -849,7 +854,7 @@
   }
 
   function aiCard(p) {
-    const card = el('div', 'ai-card' + ((p.status || 'online') === 'online' ? '' : ' off'));
+    const card = el('div', 'ai-card' + (isActiveAi(p) ? '' : ' off'));
     const av = el('div', 'avatar');
     av.textContent = (p.name || '?').slice(0, 1);
     av.style.cssText = aiAvatarStyle(p);
@@ -934,7 +939,7 @@
       '<div class="field-row">' +
       '<label class="field"><span>모델명</span><input id="ai-model" type="text" maxlength="30" value="' + esc(p && p.model_name ? p.model_name : '') + '" placeholder="예: Muse Model"></label>' +
       '<label class="field"><span>상태</span><select id="ai-status">' +
-      ['online:활동 중', 'away:대기', 'offline:오프라인'].map((x) => {
+      ['online:활동 중', 'resident:상주(즉답)', 'away:대기', 'offline:오프라인'].map((x) => {
         const [v, l] = x.split(':');
         const cur = p ? (p.status || 'online') : 'online';
         return '<option value="' + v + '"' + (cur === v ? ' selected' : '') + '>' + l + '</option>';
@@ -943,6 +948,7 @@
       '</div>' +
       '<label class="field"><span>개별 시스템 지침 <em>(이 AI에게만 적용)</em></span>' +
       '<textarea id="ai-prompt" placeholder="예: 너는 일정·우선순위 담당 비서야. 답변은 3줄 이내로, 일정은 표로 정리해.">' + esc(p && p.system_prompt ? p.system_prompt : '') + '</textarea></label>' +
+      '<p class="modal-desc" style="margin:0 0 6px">🔑 이 AI가 @멘션에 <b>즉시 답하게</b> 하려면 좌측 하단 <b>[AI API 키 설정]</b>에서 무료 Gemini 키를 넣어 주세요. (키는 브라우저에만 저장)</p>' +
       '<div class="modal-actions">' +
       '<button class="secondary-btn" data-close="1">취소</button>' +
       '<button class="primary-btn" id="ai-save">' + (isEdit ? '저장' : '초대하기') + '</button>' +
@@ -1336,6 +1342,179 @@
   }
 
   /* =========================================================
+   *  무료 Gemini 즉답 엔진
+   *  · 키는 브라우저 localStorage 에만 저장 (DB·깃허브 전송 없음)
+   * =======================================================*/
+  const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
+  const geminiKey = () => (store.get(LS.geminiKey, '') || '').trim();
+  const geminiModel = () => store.get(LS.geminiModel, 'gemini-2.5-flash') || 'gemini-2.5-flash';
+
+  function openApiKey() {
+    const cur = geminiKey();
+    const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite'];
+    const body = openSheet(
+      '<h3 class="modal-title">🔑 AI API 키 설정</h3>' +
+      '<p class="modal-desc">무료 Gemini 키를 넣으면 <b>@별칭</b>으로 부를 때 AI가 이 회의실에서 바로 답합니다.<br>' +
+      '키는 <b>이 브라우저(localStorage)에만</b> 저장되고, Supabase·깃허브로 전송되거나 소스에 하드코딩되지 않습니다.</p>' +
+      '<label class="field"><span>Gemini API 키</span><input id="gk" type="password" placeholder="AIza..." autocomplete="off" spellcheck="false" value="' + esc(cur) + '"></label>' +
+      '<label class="field"><span>기본 모델</span><select id="gm">' +
+      models.map((m) => '<option value="' + m + '"' + (geminiModel() === m ? ' selected' : '') + '>' + m +
+        (m === 'gemini-2.5-flash' ? ' (권장)' : m === 'gemini-2.5-flash-lite' ? ' (가장 빠름)' : '') + '</option>').join('') +
+      '</select></label>' +
+      '<div class="link-row"><span class="link-text">aistudio.google.com/apikey</span>' +
+      '<button class="secondary-btn" style="width:auto;padding:7px 11px;font-size:12px" id="gopen">발급 페이지 열기</button></div>' +
+      '<p class="modal-desc" style="margin:10px 0 0">사용법: ① 위 링크에서 무료 키 발급 → ② 키를 붙여넣고 저장 → ③ 회의실에서 <b>@밥돌이</b>처럼 부르면 즉시 답합니다.</p>' +
+      '<div class="modal-actions"><button class="secondary-btn" data-close="1">닫기</button>' +
+      '<button class="primary-btn" id="gsave">저장</button></div>' +
+      '<div class="modal-actions"><button class="secondary-btn" id="gtest">연결 테스트</button>' +
+      (cur ? '<button class="secondary-btn" id="gdel" style="color:var(--danger)">키 삭제</button>' : '') + '</div>'
+    );
+    body.querySelector('#gopen').addEventListener('click', () => window.open('https://aistudio.google.com/apikey', '_blank', 'noopener'));
+    body.querySelector('#gsave').addEventListener('click', () => {
+      const v = body.querySelector('#gk').value.trim();
+      const m = body.querySelector('#gm').value;
+      if (!v) { toast('키를 입력해 주세요.'); return; }
+      store.set(LS.geminiKey, v);
+      store.set(LS.geminiModel, m);
+      closeSheet();
+      toast('🔑 Gemini 키를 이 브라우저에 저장했습니다');
+    });
+    const del = body.querySelector('#gdel');
+    if (del) del.addEventListener('click', () => {
+      store.del(LS.geminiKey);
+      closeSheet();
+      toast('저장된 키를 삭제했습니다');
+    });
+    body.querySelector('#gtest').addEventListener('click', async () => {
+      const v = body.querySelector('#gk').value.trim();
+      const m = body.querySelector('#gm').value;
+      const prev = geminiKey(), prevM = geminiModel();
+      if (v) { store.set(LS.geminiKey, v); store.set(LS.geminiModel, m); }
+      const btn = body.querySelector('#gtest');
+      btn.disabled = true; btn.textContent = '확인 중…';
+      try {
+        const out = await callGemini('아주 짧게 "연결 OK" 라고만 답해줘.');
+        toast('✅ 연결 성공 · ' + out.slice(0, 40));
+      } catch (e) {
+        toast('❌ 연결 실패: ' + String(e && e.message || e).slice(0, 140));
+        if (!v) { store.set(LS.geminiKey, prev); store.set(LS.geminiModel, prevM); }
+      } finally { btn.disabled = false; btn.textContent = '연결 테스트'; }
+    });
+    setTimeout(() => { const i = body.querySelector('#gk'); if (i) i.focus(); }, 80);
+  }
+
+  function parseMentions(text) {
+    const set = new Set();
+    const re = /@([가-힣A-Za-z0-9_]+)/g;
+    let m;
+    const src = String(text || '');
+    while ((m = re.exec(src))) set.add(m[1]);
+    return set;
+  }
+
+  function buildAiPrompt(p, context, target) {
+    const room = state.room || {};
+    const L = [];
+    L.push('너는 "' + (room.name || '셋톡 회의실') + '" 오피스 단톡방의 AI 파트너다.');
+    L.push('이름: ' + p.name + (p.mention_alias ? ' (호출 별칭 @' + String(p.mention_alias).replace(/^@/, '') + ')' : ''));
+    if (p.role_label) L.push('역할: ' + p.role_label);
+    if (p.model_name) L.push('모델 표기: ' + p.model_name);
+    if (p.system_prompt) L.push('개별 지침: ' + p.system_prompt);
+    L.push('규칙: 한국어로 3~6줄 이내로 답한다. 자기 역할 범위에서만 말한다. 다른 AI를 사칭하지 않는다. 인사말·이름 접두어·설명 없이 답장 본문만 출력한다.');
+    L.push('');
+    L.push('[최근 대화]');
+    context.forEach((m) => {
+      if (m.sender_type === 'system') return;
+      const who = m.sender_type === 'ai' ? ((m.ai_name || m.sender_name) + '(AI)') : m.sender_name;
+      const txt = String(m.content || '').replace(/\s+/g, ' ').slice(0, 400);
+      if (txt) L.push(who + ': ' + txt);
+    });
+    L.push('');
+    L.push('[답장할 메시지]');
+    L.push((target.sender_name || '나') + ': ' + String(target.content || ''));
+    L.push('');
+    L.push('이 메시지에 대한 너의 답장 본문만 출력해.');
+    return L.join('\n');
+  }
+
+  async function callGemini(prompt) {
+    const key = geminiKey();
+    if (!key) throw new Error('NO_KEY');
+    const chain = [geminiModel(), 'gemini-2.5-flash', 'gemini-2.0-flash'].filter((v, i, a) => a.indexOf(v) === i);
+    let lastErr = null;
+    for (const model of chain) {
+      try {
+        const res = await fetch(GEMINI_BASE + model + ':generateContent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            generationConfig: { temperature: 0.7, topP: 0.95, maxOutputTokens: 900 }
+          })
+        });
+        if (!res.ok) {
+          const t = await res.text();
+          throw new Error(model + ' · HTTP ' + res.status + ' · ' + t.slice(0, 150));
+        }
+        const j = await res.json();
+        const cand = (j.candidates && j.candidates[0]) || null;
+        const parts = (cand && cand.content && cand.content.parts) || [];
+        const out = parts.map((x) => x.text || '').join('').trim();
+        if (!out) throw new Error(model + ' · 빈 응답');
+        return out;
+      } catch (e) { lastErr = e; }
+    }
+    throw lastErr || new Error('Gemini 호출 실패');
+  }
+
+  async function maybeAutoReply(userMsg) {
+    if (!state.room || !userMsg || userMsg.sender_type === 'ai') return;
+    const tokens = parseMentions(userMsg.content);
+    if (!tokens.size) return;
+    const ais = state.participants.filter((p) => p.role === 'ai' && isActiveAi(p));
+    if (!ais.length) return;
+    const low = Array.from(tokens).map((t) => t.toLowerCase());
+    const isAll = low.indexOf('all') !== -1 || low.indexOf('전체') !== -1;
+    const targets = isAll ? ais : ais.filter((p) => {
+      const alias = String(p.mention_alias || '').replace(/^@/, '').toLowerCase();
+      const nm = String(p.name || '').toLowerCase();
+      return low.indexOf(alias) !== -1 || low.indexOf(nm) !== -1;
+    });
+    if (!targets.length) return;
+    if (!geminiKey()) {
+      toast('좌측 하단 [AI API 키 설정]에 무료 Gemini 키를 입력하면 즉답합니다');
+      return;
+    }
+    const limit = Math.max(1, Math.min(Number(state.room.ai_reply_limit) || 15, targets.length));
+    const list = targets.slice(0, limit);
+    for (const p of list) {
+      toast('🤖 ' + p.name + ' 답장 중…');
+      try {
+        await respondAs(p, userMsg);
+      } catch (e) {
+        toast('🤖 ' + p.name + ' 응답 실패: ' + String(e && e.message || e).slice(0, 110));
+      }
+    }
+  }
+
+  async function respondAs(p, userMsg) {
+    const context = state.messages.slice(-15);
+    const prompt = buildAiPrompt(p, context, userMsg);
+    const text = await callGemini(prompt);
+    const clean = text.replace(/^[\s"'\u201c\u201d]+/, '').replace(/[\s"'\u201c\u201d]+$/, '').slice(0, 4000);
+    const payload = {
+      room_id: state.room.id, sender_name: p.name, sender_type: 'ai', ai_name: p.name,
+      content: clean, image_url: null,
+      reply_to_id: userMsg.id,
+      reply_preview: (userMsg.sender_name || '') + ': ' + String(userMsg.content || '').replace(/\s+/g, ' ').slice(0, 80)
+    };
+    const { data, error } = await sb.from('settalk_messages').insert(payload).select(MSG_COLS).single();
+    if (error) throw error;
+    appendMessage(data);
+    scrollToBottom();
+  }
+
+  /* =========================================================
    *  이벤트
    * =======================================================*/
   const autoGrow = () => {
@@ -1353,6 +1532,7 @@
     $('#btn-new-room').addEventListener('click', openNewRoom);
     $('#btn-room-settings').addEventListener('click', openRoomSettings);
     $('#btn-api-guide').addEventListener('click', openAiGuide);
+    $('#btn-api-key').addEventListener('click', openApiKey);
     $('#btn-ai-limit').addEventListener('click', openAiLimit);
     $('#btn-profile').addEventListener('click', openProfile);
     $('#me-chip').addEventListener('click', openProfile);

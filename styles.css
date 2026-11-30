@@ -409,9 +409,11 @@ html[data-theme="dark"] .rb-grad { background: linear-gradient(120deg, #14204a 0
 .ac-state { font-size: 9px; font-weight: 800; padding: 1px 5px; border-radius: 4px; }
 .ac-state.online { background: #dcfce7; color: #15803d; }
 .ac-state.away { background: #fef3c7; color: #b45309; }
+.ac-state.resident { background: #e0e7ff; color: #4338ca; }
 .ac-state.offline { background: var(--panel-3); color: var(--text-mute); }
 html[data-theme="dark"] .ac-state.online { background: #14371f; color: #4ade80; }
 html[data-theme="dark"] .ac-state.away { background: #3a2c10; color: #fbbf24; }
+html[data-theme="dark"] .ac-state.resident { background: #1e1b4b; color: #a5b4fc; }
 .role-select {
   width: 100%; margin-top: 5px; padding: 4px 6px; border-radius: 7px;
   font-size: 11px; font-weight: 700; color: var(--text-dim);
