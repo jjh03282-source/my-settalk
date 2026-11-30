@@ -499,7 +499,9 @@
         bubble.appendChild(cap);
       }
     } else {
-      bubble.innerHTML = fmtContent(m.content || '');
+      const t = el('div', 'bubble-text');
+      t.innerHTML = fmtContent(m.content || '');
+      bubble.appendChild(t);
     }
     line.appendChild(bubble);
     line.appendChild(el('div', 'b-time', hhmm(m.created_at)));

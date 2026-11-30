@@ -262,6 +262,7 @@ html[data-theme="dark"] .rb-grad { background: linear-gradient(120deg, #14204a 0
   border-color: transparent; border-top-left-radius: 13px; border-top-right-radius: 4px;
 }
 .msg-row.ai .bubble { background: var(--bubble-ai); color: var(--bubble-ai-text); border-color: color-mix(in srgb, var(--accent-2) 22%, transparent); }
+.bubble-text { white-space: pre-wrap; }
 .bubble .mention { color: var(--accent); font-weight: 800; }
 .msg-row.me .bubble .mention { color: #dbeafe; }
 
