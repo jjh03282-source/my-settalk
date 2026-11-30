@@ -429,11 +429,31 @@
     $('#btn-ai-limit').textContent = (r.ai_reply_limit || 15) + '회';
   }
 
+  const _bobdoriChecked = new Set();
   async function loadParticipants(roomId) {
-    const { data, error } = await sb.from('settalk_participants')
+    let { data, error } = await sb.from('settalk_participants')
       .select(PART_COLS).eq('room_id', roomId).order('joined_at', { ascending: true });
     if (error) { console.warn(error); return; }
-    state.participants = data || [];
+    let list = data || [];
+    if (!_bobdoriChecked.has(roomId)) {
+      _bobdoriChecked.add(roomId);
+      const hasBob = list.some((p) => p.role === 'ai' && (p.name === '밥돌이' || p.mention_alias === '밥돌이'));
+      if (!hasBob && !localStorage.getItem('settalk_skip_bob_' + roomId)) {
+        try {
+          const { error: ie } = await sb.from('settalk_participants').insert({
+            room_id: roomId, name: '밥돌이', role: 'ai',
+            role_label: '전담 비서 (5분 감시)', mention_alias: '밥돌이',
+            model_name: 'pickle-bobdori', status: 'online', avatar_color: '#10b981'
+          });
+          if (!ie) {
+            const res2 = await sb.from('settalk_participants')
+              .select(PART_COLS).eq('room_id', roomId).order('joined_at', { ascending: true });
+            if (!res2.error && res2.data) list = res2.data;
+          }
+        } catch (_) {}
+      }
+    }
+    state.participants = list;
     if (state.room && state.room.id === roomId) {
       renderHeader(); renderRight(); renderMentionBar();
       if (state.rooms) {
@@ -786,7 +806,7 @@
     await copyText(prompt, '프롬프트 복사 완료! ChatGPT에서 나만의 셋톡 플러그인을 켜고 붙여넣으세요.');
   }
 
-  const APP_VERSION = '20261201b';
+  const APP_VERSION = '20261201c';
 
   async function refreshCurrent() {
     const btn = $('#btn-refresh');
@@ -1155,6 +1175,9 @@
       if (!confirm(p.name + ' 을(를) 이 회의실에서 제거할까요?')) return;
       const { error } = await sb.from('settalk_participants').delete().eq('id', p.id);
       if (error) { toast('삭제 실패: ' + error.message); return; }
+      if (p.name === '밥돌이' || p.mention_alias === '밥돌이') {
+        try { localStorage.setItem('settalk_skip_bob_' + state.room.id, '1'); } catch (_) {}
+      }
       closeSheet();
       await loadParticipants(state.room.id);
       toast('제거했습니다');
