@@ -779,6 +779,27 @@
     } catch (e) {}
   }
 
+  async function refreshCurrent() {
+    const btn = $('#btn-refresh');
+    if (btn && btn.classList.contains('spinning')) return;
+    if (btn) btn.classList.add('spinning');
+    try {
+      await loadRooms();
+      if (state.room) {
+        const rid = state.room.id;
+        await loadParticipants(rid);
+        if (state.oldestId) await catchUp();
+        else await loadInitial();
+        if (!state.subscribed && typeof subscribe === 'function') subscribe();
+      }
+      toast('새로고침 완료');
+    } catch (e) {
+      toast('새로고침 실패: ' + (e.message || e));
+    } finally {
+      if (btn) btn.classList.remove('spinning');
+    }
+  }
+
   function leaveRoom(keep) {
     unsubscribe();
     if (!keep) {
@@ -1666,6 +1687,7 @@
     $('#btn-close-right').addEventListener('click', closeDrawers);
     $('#drawer-backdrop').addEventListener('click', closeDrawers);
 
+    $('#btn-refresh').addEventListener('click', refreshCurrent);
     $('#btn-search').addEventListener('click', openSearch);
     $('#btn-export').addEventListener('click', exportTxt);
     $('#conn-dot').addEventListener('click', () => toast(state.subscribed ? '실시간 연결됨' : '연결 중 · 6초마다 자동 확인'));

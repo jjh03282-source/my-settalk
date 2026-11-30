@@ -196,6 +196,8 @@ input, textarea, select { font: inherit; color: inherit; }
 }
 .icon-btn:hover { background: var(--panel-2); color: var(--text); }
 .icon-btn:active { background: var(--panel-3); }
+@keyframes spin360 { to { transform: rotate(360deg); } }
+.icon-btn.spinning { animation: spin360 .7s linear infinite; opacity: .7; pointer-events: none; }
 
 /* 배너 */
 .room-banner { position: relative; margin: 0; border-bottom: 1px solid var(--line); overflow: hidden; }
