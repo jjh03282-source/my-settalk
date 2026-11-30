@@ -1220,7 +1220,10 @@
       '<div style="font-size:11.5px;word-break:break-all;color:var(--text-dim)">' + esc(roomLink()) + '</div></div></div>' +
       '<div class="modal-actions"><button class="secondary-btn" data-close="1">취소</button>' +
       '<button class="primary-btn" id="rs-save">저장</button></div>' +
-      (r.passcode ? '<div class="modal-actions"><button class="secondary-btn" id="rs-unlock" style="color:var(--danger)">보안 키 해제</button></div>' : '')
+      '<div class="modal-actions">' +
+      (r.passcode ? '<button class="secondary-btn" id="rs-unlock" style="color:var(--danger)">보안 키 해제</button>' : '') +
+      '<button class="secondary-btn" id="rs-delete" style="color:var(--danger)">🗑 회의실 삭제</button>' +
+      '</div>'
     );
     body.querySelector('#rs-save').addEventListener('click', async () => {
       const name = body.querySelector('#rs-name').value.trim();
@@ -1250,6 +1253,36 @@
       if (i >= 0) state.rooms[i].passcode = null;
       closeSheet(); renderRooms();
       toast('보안 키를 해제했습니다');
+    });
+    const delBtn = body.querySelector('#rs-delete');
+    if (delBtn) delBtn.addEventListener('click', async () => {
+      if (!confirm('"' + r.name + '" 회의실과 모든 대화·참여자 기록이 영구 삭제됩니다.\n정말 삭제할까요?')) return;
+      delBtn.disabled = true;
+      delBtn.textContent = '삭제 중…';
+      const { error } = await sb.from('settalk_rooms').delete().eq('id', r.id);
+      if (error) {
+        toast('삭제 실패: ' + error.message);
+        delBtn.disabled = false;
+        delBtn.textContent = '🗑 회의실 삭제';
+        return;
+      }
+      state.rooms = state.rooms.filter((x) => x.id !== r.id);
+      state.unlocked.delete(r.id);
+      store.setJSON(LS.open, Array.from(state.unlocked));
+      closeSheet();
+      if (state.rooms.length > 0) {
+        await selectRoom(state.rooms[0].id);
+      } else {
+        state.room = null;
+        state.messages = [];
+        state.participants = [];
+        if (state.channel) { sb.removeChannel(state.channel); state.channel = null; }
+        renderRooms();
+        renderHeader();
+        renderMessages();
+        renderParticipants();
+      }
+      toast('회의실을 삭제했습니다');
     });
   }
 
