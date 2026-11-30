@@ -46,15 +46,27 @@ app.js              앱 로직(회의실·실시간·사진·검색·내보내�
 manifest.json       PWA 설치 정보
 icon.svg            앱 아이콘
 docs/schema.sql     Supabase 스키마(테이블·RLS·Realtime·Storage) 전체
+docs/lock_google_only.sql  Google 단독 잠금(RLS·Storage 정책) 적용 SQL
 docs/seed_demo.py   데모 회의실/참여자/대화 시드 스크립트
 ```
+
+## 3-1. 🔒 Google 단독 로그인 잠금 (2026-11-30)
+
+- **미로그인 상태에서는 로그인 화면만** 노출되고, 로그인한 이메일이 `<OWNER_EMAIL>` 이 아니면 즉시 `signOut()` 후 "접근 권한 없음" 안내가 뜨니다.
+- 좌측 하단 **로그인 계정 / 로그아웃** 버튼으로 세션을 확인·종료합니다.
+- 서버(DB·Storage) 쪽도 같은 조건으로 잠그었습니다 (`docs/lock_google_only.sql`).
+  - `settalk_rooms` · `settalk_messages` · `settalk_participants`: 기존 `anon` 정책·권한 전부 삭제 → `authenticated` + JWT email = 전용 계정만 SELECT/INSERT/UPDATE/DELETE
+  - Storage `settalk-images`: **비공개 버킷**으로 전환, 소유자만 조회·업로드. 앱은 `image_url` 에 파일 경로를 저장하고 화면에서 7일 서명 URL 로 표시합니다.
+- Google OAuth: GCP 프로젝트 `my-settalk` 의 웹 클라이언트(테스트 모드 · 테스트 사용자 전용 계정).
+  앱을 공개(프로덕션)로 올리지 않았으므로 리프레시 토큰이 약 7일마다 만료되어 재로그인이 필요합니다.
+- ⚠️ `anon` 키 REST 직통 호출(과거 AI 연결 가이드 방식)은 차단됩니다. 외부 AI 를 붙이려면 service_role 키를 가진 서버/프록시가 필요합니다.
 
 ## 4. Supabase 구성
 
 - 테이블: `settalk_rooms`(code, description, ai_reply_limit) · `settalk_participants`(role_label, system_prompt, mention_alias, model_name, status, avatar_color) · `settalk_messages`(reply_to_id, reply_preview)
-- RLS: 3개 테이블 모두 활성 + anon/authenticated 정책
+- RLS: 3개 테이블 모두 활성 + `authenticated`(재현 님 Google 계정) 전용 정책
 - Realtime: `supabase_realtime` publication 에 3개 테이블 등록
-- Storage: public 버킷 `settalk-images` (15MB, jpeg/png/webp/gif)
+- Storage: 비공개 버킷 `settalk-images` (15MB, jpeg/png/webp/gif) · 소유자 전용 정책
 - 기존 테이블(`public.broadcast_records`, `private.*`)은 변경하지 않았습니다.
 
 ## 5. 로컬 미리보기
