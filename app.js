@@ -1768,6 +1768,19 @@
   /* =========================================================
    *  부팅
    * =======================================================*/
+  async function loadRoomsWithRetry() {
+    // OAuth 리디렉션 직후 첫 로딩에서 세션 적용이 늦어 빈 목록이 뜨는 경우를 보정
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        await loadRooms();
+        if (state.rooms.length) return;
+      } catch (e) {
+        if (attempt === 2) throw e;
+      }
+      await new Promise((r) => setTimeout(r, 700));
+    }
+  }
+
   async function boot() {
     bind();
     bindAuthUI();
@@ -1778,7 +1791,7 @@
       return;
     }
 
-    try { await loadRooms(); } catch (e) { toast('회의실 목록을 불러오지 못했습니다: ' + (e.message || e)); }
+    try { await loadRoomsWithRetry(); } catch (e) { toast('회의실 목록을 불러오지 못했습니다: ' + (e.message || e)); }
 
     const params = new URLSearchParams(location.search);
     const rid = (params.get('room') || '').trim().toLowerCase();
