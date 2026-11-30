@@ -828,7 +828,7 @@
     await copyText(prompt, '프롬프트 복사 완료! Muse 채팅창에 붙여넣으세요.');
   }
 
-  const APP_VERSION = '20261201f';
+  const APP_VERSION = '20261201g';
 
   async function refreshCurrent() {
     const btn = $('#btn-refresh');
@@ -1725,20 +1725,16 @@
   async function maybeAutoReply(userMsg) {
     if (!state.room || !userMsg || userMsg.sender_type === 'ai') return;
     const tokens = parseMentions(userMsg.content);
+    if (!tokens.size) return;
     const ais = state.participants.filter((p) => p.role === 'ai' && isActiveAi(p) && !isExternalAgent(p));
     if (!ais.length) return;
-    let targets = [];
-    if (!tokens.size) {
-      targets = ais;
-    } else {
-      const low = Array.from(tokens).map((t) => t.toLowerCase());
-      const isAll = low.indexOf('all') !== -1 || low.indexOf('전체') !== -1;
-      targets = isAll ? ais : ais.filter((p) => {
-        const alias = String(p.mention_alias || '').replace(/^@/, '').toLowerCase();
-        const nm = String(p.name || '').toLowerCase();
-        return low.indexOf(alias) !== -1 || low.indexOf(nm) !== -1;
-      });
-    }
+    const low = Array.from(tokens).map((t) => t.toLowerCase());
+    const isAll = low.indexOf('all') !== -1 || low.indexOf('전체') !== -1;
+    const targets = isAll ? ais : ais.filter((p) => {
+      const alias = String(p.mention_alias || '').replace(/^@/, '').toLowerCase();
+      const nm = String(p.name || '').toLowerCase();
+      return low.indexOf(alias) !== -1 || low.indexOf(nm) !== -1;
+    });
     if (!targets.length) return;
     if (!geminiKey()) {
       toast('좌측 하단 [AI API 키 설정]에 무료 Gemini 키를 입력하면 즉답합니다');
