@@ -85,7 +85,8 @@ input, textarea, select { font: inherit; color: inherit; }
 .pane-right { border-left: 1px solid var(--line); }
 .pane-center { background: var(--bg); position: relative; }
 
-.only-mobile { display: none; }
+.only-mobile { display: none !important; }
+.only-drawer { display: none !important; }
 
 /* ================= 좌측 패널 ================= */
 .pane-head {
@@ -528,7 +529,7 @@ button:disabled { opacity: .55; cursor: default; }
     transform: translateX(100%); transition: transform .22s ease; box-shadow: var(--shadow-lg);
   }
   .pane-right.open { transform: none; }
-  #btn-open-right { display: grid; }
+  #btn-open-right.only-mobile, #btn-close-right.only-drawer { display: grid !important; }
 }
 
 @media (max-width: 860px) {
@@ -538,7 +539,7 @@ button:disabled { opacity: .55; cursor: default; }
     transform: translateX(-100%); transition: transform .22s ease; box-shadow: var(--shadow-lg);
   }
   .pane-left.open { transform: none; }
-  .only-mobile { display: grid; }
+  .only-mobile { display: grid !important; }
   .mw { max-width: 82%; }
   .room-banner .rb-chips { display: none; }
   .rb-inner { padding: 9px 13px 10px; }
