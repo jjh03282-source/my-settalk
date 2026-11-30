@@ -198,6 +198,18 @@ input, textarea, select { font: inherit; color: inherit; }
 .icon-btn:active { background: var(--panel-3); }
 @keyframes spin360 { to { transform: rotate(360deg); } }
 .icon-btn.spinning { animation: spin360 .7s linear infinite; opacity: .7; pointer-events: none; }
+.gpt-quick-btn {
+  height: 30px; padding: 0 9px; border-radius: 8px;
+  font-size: 11.5px; font-weight: 800; letter-spacing: -.2px;
+  background: rgba(16, 163, 127, .12); color: #0d8a6a;
+  border: 1px solid rgba(16, 163, 127, .28);
+  display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;
+}
+.gpt-quick-btn:hover { background: rgba(16, 163, 127, .2); }
+.gpt-quick-btn:active { transform: scale(.97); }
+html[data-theme="dark"] .gpt-quick-btn {
+  background: rgba(16, 163, 127, .2); color: #34d399; border-color: rgba(52, 211, 153, .32);
+}
 
 /* 배너 */
 .room-banner { position: relative; margin: 0; border-bottom: 1px solid var(--line); overflow: hidden; }

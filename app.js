@@ -779,6 +779,13 @@
     } catch (e) {}
   }
 
+  async function callChatGpt() {
+    if (!state.room) { toast('먼저 회의실을 선택해 주세요.'); return; }
+    const prompt = `나만의 셋톡 "${state.room.name}"(room_id: ${state.room.id}) 회의실의 최근 대화를 get_room_messages로 읽고, 마지막 질문에 대해 회의실에 어울리는 답글을 post_room_message로 달아줘.`;
+    try { window.open('https://chatgpt.com/', '_blank', 'noopener'); } catch (e) {}
+    await copyText(prompt, '프롬프트 복사 완료! ChatGPT에서 나만의 셋톡 플러그인을 켜고 붙여넣으세요.');
+  }
+
   async function refreshCurrent() {
     const btn = $('#btn-refresh');
     if (btn && btn.classList.contains('spinning')) return;
@@ -1687,6 +1694,7 @@
     $('#btn-close-right').addEventListener('click', closeDrawers);
     $('#drawer-backdrop').addEventListener('click', closeDrawers);
 
+    $('#btn-call-gpt').addEventListener('click', callChatGpt);
     $('#btn-refresh').addEventListener('click', refreshCurrent);
     $('#btn-search').addEventListener('click', openSearch);
     $('#btn-export').addEventListener('click', exportTxt);
