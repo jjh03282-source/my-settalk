@@ -3,7 +3,7 @@
 -- 대상: public.settalk_rooms / settalk_messages / settalk_participants
 --       + storage bucket 'settalk-images'
 -- 손대지 않음: public.broadcast_records, private.*, 다른 버킷/테이블
--- 허용 조건: role = authenticated  AND  JWT email = <OWNER_EMAIL>
+-- 허용 조건: role = authenticated  AND  JWT email = '<OWNER_EMAIL>'  (평문 이메일 대신 실행 시 치환)
 -- =====================================================================
 
 -- 0) 소유자 판별 함수 -------------------------------------------------

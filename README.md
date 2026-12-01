@@ -52,7 +52,7 @@ docs/seed_demo.py   데모 회의실/참여자/대화 시드 스크립트
 
 ## 3-1. 🔒 Google 단독 로그인 잠금 (2026-11-30)
 
-- **미로그인 상태에서는 로그인 화면만** 노출되고, 로그인한 이메일이 `<OWNER_EMAIL>` 이 아니면 즉시 `signOut()` 후 "접근 권한 없음" 안내가 뜨니다.
+- **미로그인 상태에서는 로그인 화면만** 노출되고, 로그인한 이메일이 허용된 Google 계정(Owner)이 아니면 즉시 `signOut()` 후 "접근 권한 없음" 안내가 뜨니다. 소유자 판별은 소스에 이메일을 넣지 않고 **SHA-256 해시 비교**로만 수행합니다.
 - 좌측 하단 **로그인 계정 / 로그아웃** 버튼으로 세션을 확인·종료합니다.
 - 서버(DB·Storage) 쪽도 같은 조건으로 잠그었습니다 (`docs/lock_google_only.sql`).
   - `settalk_rooms` · `settalk_messages` · `settalk_participants`: 기존 `anon` 정책·권한 전부 삭제 → `authenticated` + JWT email = 전용 계정만 SELECT/INSERT/UPDATE/DELETE

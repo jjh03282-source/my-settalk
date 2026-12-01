@@ -7,7 +7,9 @@
   'use strict';
 
   const CFG = window.SETTALK_CONFIG;
-  const OWNER_EMAIL = '<OWNER_EMAIL>';
+  // 소유자 판별은 이메일 평문이 아니라 SHA-256 다이제스트 비교로만 수행한다.
+  // (소스가 공개되어도 이메일이 드러나지 않고, 허용/차단 결과는 이전과 같다.)
+  const OWNER_EMAIL_SHA256 = 'f7a6195515ac97783786a1347995d06a5c14c2a65f51c266f6edd86d1f0a7c36';
   const MSG_COLS = 'id,room_id,sender_name,sender_type,ai_name,content,image_url,reply_to_id,reply_preview,created_at';
   const PART_COLS = 'id,room_id,name,role,role_label,system_prompt,mention_alias,model_name,status,avatar_color,joined_at';
   const ROOM_COLS = 'id,code,name,description,created_by,created_at,passcode,ai_reply_limit';
@@ -129,9 +131,16 @@
   /* =========================================================
    *  Google 단독 로그인 게이트
    *  · 미로그인: 로그인 화면만 노출
-   *  · <OWNER_EMAIL> 이 아니면 즉시 signOut
+   *  · 허용된 Google 계정(소유자)이 아니면 즉시 signOut
+   *  · 판별은 이메일이 아니라 SHA-256 해시 일치 여부로 검사한다.
+   *  · crypto.subtle 이 없는 환경에서는 통과시키지 않는다(안전 실패).
    * =======================================================*/
-  const isOwnerEmail = (email) => String(email || '').trim().toLowerCase() === OWNER_EMAIL;
+  async function isOwnerEmail(email) {
+    const v = String(email || '').trim().toLowerCase();
+    if (!v) return false;
+    if (!(window.crypto && window.crypto.subtle && window.crypto.subtle.digest)) return false;
+    try { return (await sha256Hex(v)) === OWNER_EMAIL_SHA256; } catch (e) { return false; }
+  }
 
   function showAuthGate(msg) {
     document.body.classList.add('locked');
@@ -141,7 +150,7 @@
     const note = $('#auth-note');
     if (note) note.textContent = msg || '';
     const btn = $('#btn-google-login');
-    if (btn) { btn.disabled = false; btn.innerHTML = '<span class="g-mark">G</span><span class="gb-text"><b>Google로 로그인</b><em><OWNER_EMAIL> 전용</em></span>'; }
+    if (btn) { btn.disabled = false; btn.innerHTML = '<span class="g-mark">G</span><span class="gb-text"><b>Google로 로그인</b><em>허용된 Google 계정 전용</em></span>'; }
     const em = $('#auth-email');
     if (em) em.textContent = '—';
   }
@@ -151,7 +160,7 @@
     const gate = $('#auth-gate');
     if (gate) gate.hidden = true;
     const em = $('#auth-email');
-    if (em && session && session.user) em.textContent = session.user.email || OWNER_EMAIL;
+    if (em && session && session.user) em.textContent = session.user.email || '—';
   }
 
   function bindAuthUI() {
@@ -164,7 +173,7 @@
         provider: 'google',
         options: {
           redirectTo: redirectTo,
-          queryParams: { prompt: 'select_account', login_hint: OWNER_EMAIL }
+          queryParams: { prompt: 'select_account' }
         }
       });
       if (error) {
@@ -182,15 +191,16 @@
     });
 
     // 로그인/로그아웃 상태 변화 감지
-    sb.auth.onAuthStateChange((_event, session) => {
-      if (!session) { showAuthGate(''); return; }
-      if (!isOwnerEmail(session.user && session.user.email)) {
-        const bad = session.user && session.user.email;
-        sb.auth.signOut().then(() => {
-          showAuthGate('이 계정(' + bad + ')은(는) 접근 권한이 없습니다. ' + OWNER_EMAIL + ' 계정으로 로그인해 주세요.');
-        });
-      }
-    });
+    // 콜백은 동기로 유지(supabase 내부 잠금 방지)하고, 해시 검사·signOut만 비동기로 처리한다.
+    sb.auth.onAuthStateChange((_event, session) => { handleAuthChange(session); });
+  }
+
+  async function handleAuthChange(session) {
+    if (!session) { showAuthGate(''); return; }
+    if (await isOwnerEmail(session.user && session.user.email)) return;
+    const bad = session.user && session.user.email;
+    try { await sb.auth.signOut(); } catch (e) {}
+    showAuthGate('이 계정(' + bad + ')은(는) 접근 권한이 없습니다. 허용된 Google 계정으로 로그인해 주세요.');
   }
 
   // 통과하면 true, 아니면 로그인 게이트를 띄우고 false
@@ -203,10 +213,10 @@
 
     if (!session) { showAuthGate(''); return false; }
 
-    if (!isOwnerEmail(session.user && session.user.email)) {
+    if (!(await isOwnerEmail(session.user && session.user.email))) {
       const bad = session.user && session.user.email;
       try { await sb.auth.signOut(); } catch (e) {}
-      showAuthGate('이 계정(' + bad + ')은(는) 접근 권한이 없습니다. ' + OWNER_EMAIL + ' 계정으로 로그인해 주세요.');
+      showAuthGate('이 계정(' + bad + ')은(는) 접근 권한이 없습니다. 허용된 Google 계정으로 로그인해 주세요.');
       return false;
     }
 
@@ -828,7 +838,7 @@
     await copyText(prompt, '프롬프트 복사 완료! Muse 채팅창에 붙여넣으세요.');
   }
 
-  const APP_VERSION = '20261201g';
+  const APP_VERSION = '20261201h';
 
   async function refreshCurrent() {
     const btn = $('#btn-refresh');
@@ -1409,7 +1419,7 @@
     const L = [];
     L.push('[나만의 셋톡 · AI 피클 연결 안내]');
     L.push('');
-    L.push('※ 이 회의실은 재현 님 Google 계정(' + OWNER_EMAIL + ') 단독 잠금 상태입니다.');
+    L.push('※ 이 회의실은 재현 님 Google 계정(허용된 소유자 계정) 단독 잠금 상태입니다.');
     L.push('  아래 anon 키 직접 호출은 RLS에서 차단됩니다. AI 연결은 service_role 키를 가진 서버나');
     L.push('  재현 님의 로그인 세션(access token)을 가진 클라이언트에서만 동작합니다.');
     L.push('');
